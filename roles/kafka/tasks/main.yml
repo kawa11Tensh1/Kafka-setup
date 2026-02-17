@@ -1,0 +1,64 @@
+---
+- name: Update package cache and upgrade system
+  apt:
+    update_cache: yes
+    upgrade: dist
+    cache_valid_time: 3600
+
+- name: Install Java
+  apt:
+    name: openjdk-17-jdk
+    state: present
+
+- name: Create Kafka user
+  user:
+    name: kafka
+    shell: /bin/bash
+    create_home: yes
+
+- name: Download Kafka
+  get_url:
+    url: https://downloads.apache.org/kafka/4.1.0/kafka_2.13-4.1.0.tgz
+    dest: /tmp/kafka.tgz
+
+- name: Extract Kafka
+  unarchive:
+    src: /tmp/kafka.tgz
+    dest: /opt/
+    remote_src: yes
+  register: kafka_extract
+
+- name: Rename extracted directory
+  command: mv /opt/kafka_2.13-4.1.0 /opt/kafka
+  args:
+    removes: /opt/kafka_2.13-4.1.0
+    creates: /opt/kafka
+
+- name: Change ownership
+  file:
+    path: /opt/kafka
+    owner: kafka
+    group: kafka
+    recurse: yes
+
+- name: Copy Kafka config
+  template:
+    src: server.properties.j2
+    dest: /opt/kafka/config/server.properties
+    owner: kafka
+    group: kafka
+
+- name: Copy systemd unit
+  template:
+    src: kafka.service.j2
+    dest: /etc/systemd/system/kafka.service
+
+- name: Reload systemd
+  systemd:
+    daemon_reload: yes
+
+- name: Enable and start Kafka
+  systemd:
+    name: kafka
+    state: started
+    enabled: yes

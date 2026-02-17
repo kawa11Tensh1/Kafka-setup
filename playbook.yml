@@ -1,0 +1,5 @@
+- name: Install and configure Apache Kafka
+  hosts: brokers
+  become: yes
+  roles:
+    - kafka
